@@ -638,6 +638,19 @@ export function shouldRetryAutomaticRecap(options: {
 /** Least-permissive mode `threads.spawn` currently accepts (no readonly). */
 export const RECAP_WORKER_PERMISSION_MODE = "accept-edits" as const;
 
+/** Mode used when a provider rejects every mode but full (for example pi). */
+export const RECAP_WORKER_FALLBACK_PERMISSION_MODE = "full" as const;
+
+export type RecapWorkerPermissionMode =
+  | typeof RECAP_WORKER_PERMISSION_MODE
+  | typeof RECAP_WORKER_FALLBACK_PERMISSION_MODE;
+
+/** True when threads.spawn refused the mode because the provider only runs in full mode. */
+export function isFullPermissionOnlyError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return /only supports full permission mode/i.test(message);
+}
+
 const SQL_RECAP_COLUMNS = `r.id, r.thread_id, r.summary, r.automatic, r.generated_at, r.turns, r.model, r.suppressed, r.last_user_row_id, r.dismissed_at`;
 export const SQL_RECAP_VISIBLE = `(r.suppressed = 0 AND (i.invalidated_at IS NULL OR r.generated_at > i.invalidated_at))`;
 export const SQL_RECAP_INVALIDATED = `(r.generated_at <= i.invalidated_at)`;

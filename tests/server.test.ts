@@ -19,11 +19,12 @@ async function createHarness(options: {
   prompt?: string;
   output?: string | string[];
   listThreads?: (args: { parentThreadId?: string }) => Promise<unknown[]>;
+  spawn?: (input: { permissionMode?: string }) => void;
 } = {}) {
   const db = options.database ?? new Database(":memory:");
   const settings = { auto: true, autoCleanup: true, afterSeconds: 86_400, minTurns: 1, maxConcurrent: 1, displayMode: "Compact banner", prompt: options.prompt ?? "Return a recap." } as RecapSettings;
   const events = new Map<string, (payload: unknown) => void>();
-  const spawned: Array<{ prompt: string; reasoningLevel: string; serviceTier?: string }> = [];
+  const spawned: Array<{ prompt: string; reasoningLevel: string; serviceTier?: string; permissionMode?: string }> = [];
   const published: Array<Record<string, unknown>> = [];
   let cli!: { run: (argv: string[], context: { threadId?: string }) => Promise<{ exitCode: number; stdout?: string; stderr?: string }> };
   let dispose!: () => Promise<void>;
@@ -52,7 +53,7 @@ async function createHarness(options: {
           rows: [{ id: `${threadId}-user`, kind: "conversation", role: "user", threadId, text: "Work" }],
           timelinePage: { hasOlderRows: false, olderCursor: null },
         })),
-        spawn: async (input: (typeof spawned)[number]) => { spawned.push(input); return { id: String(spawned.length) }; },
+        spawn: async (input: (typeof spawned)[number]) => { options.spawn?.(input); spawned.push(input); return { id: String(spawned.length) }; },
         wait: async ({ threadId }: { threadId: string }) => { await options.wait?.(threadId); return {}; },
         output: async ({ threadId }: { threadId: string }) => ({
           output: Array.isArray(options.output)
@@ -80,6 +81,42 @@ async function createHarness(options: {
     close: async () => { await dispose(); db.close(); },
   };
 }
+
+test("a provider that only accepts full permission mode still gets a recap worker", async () => {
+  const attempts: string[] = [];
+  const harness = await createHarness({
+    spawn: ({ permissionMode }) => {
+      attempts.push(String(permissionMode));
+      if (permissionMode !== "full") throw new Error("HTTP 400: Provider p only supports full permission mode.");
+    },
+  });
+  try {
+    const first = await harness.handlers.recap_generate({ threadId: "A", automatic: false });
+    assert.equal(first.recap?.summary, "We did work.");
+    assert.deepEqual(attempts, ["accept-edits", "full"]);
+
+    await harness.handlers.recap_generate({ threadId: "B", automatic: false });
+    assert.deepEqual(attempts, ["accept-edits", "full", "full"], "the provider's mode is remembered");
+  } finally {
+    await harness.close();
+  }
+});
+
+test("other spawn failures are not retried with full permission mode", async () => {
+  const attempts: string[] = [];
+  const harness = await createHarness({
+    spawn: ({ permissionMode }) => {
+      attempts.push(String(permissionMode));
+      throw new Error("HTTP 502: provider unavailable");
+    },
+  });
+  try {
+    await assert.rejects(harness.handlers.recap_generate({ threadId: "A", automatic: false }), /502/);
+    assert.deepEqual(attempts, ["accept-edits"]);
+  } finally {
+    await harness.close();
+  }
+});
 
 test("saves Expanded banner and reads it back", async () => {
   const harness = await createHarness();
