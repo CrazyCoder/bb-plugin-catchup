@@ -31,7 +31,7 @@ Omit `thread-id` in a thread-aware BB CLI context. `preview` shows the card at o
 
 ## Privacy and permissions
 
-A hidden BB worker receives a bounded transcript and the configured prompt. It uses `accept-edits`, the least-permissive spawn mode BB offers, and is told to return only a recap. Catch Up archives and stops it after each attempt. Hidden is not a security boundary: the worker remains subject to BB's tools and permission model. The configured provider may process the transcript remotely under its own policy. Catch Up makes no direct network requests, filesystem access, subprocesses, or telemetry calls, and uses BB's namespaced storage for its SQLite database.
+A hidden BB worker receives a bounded transcript and the configured prompt. It uses `accept-edits`, the least-permissive spawn mode BB offers, or `full` for a provider that accepts only `full` (for example pi), and is told to return only a recap. Catch Up archives and stops it after each attempt. Hidden is not a security boundary: the worker remains subject to BB's tools and permission model. The configured provider may process the transcript remotely under its own policy. Catch Up makes no direct network requests, filesystem access, subprocesses, or telemetry calls, and uses BB's namespaced storage for its SQLite database.
 
 ## Requirements
 
