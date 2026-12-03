@@ -5,6 +5,12 @@ All notable changes to Catch Up are documented here. The format follows
 [Semantic Versioning](https://semver.org/). Versions up to 0.2.4 were released
 as [Recap](https://github.com/MacHatter1/bb-recap).
 
+## Unreleased
+
+### Fixed
+
+- Recaps no longer fail on every attempt when the recap model's provider accepts only `full` permission mode (for example pi). The worker is spawned again in `full` mode after that error, and Catch Up remembers the provider until it reloads.
+
 ## 0.3.1 - 2026-11-01
 
 ### Changed

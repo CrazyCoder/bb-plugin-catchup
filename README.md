@@ -63,7 +63,7 @@ Automatic generation and cleanup are on by default. The idle delay defaults to 3
 
 - Recaps are stored outside the thread transcript and are not added to its model context.
 - The bounded transcript goes to the provider selected in the plugin or to bb's default provider, which may process it remotely under its own policy. The plugin has no account or API key of its own.
-- A hidden worker is still a worker. It runs in `accept-edits`, the least-permissive mode bb offers for spawned threads, not in a read-only mode, and remains subject to bb's tools and permission model.
+- A hidden worker is still a worker. It runs in `accept-edits`, the least-permissive mode bb offers for spawned threads, not in a read-only mode, and remains subject to bb's tools and permission model. A provider that accepts only `full` mode (for example pi) gets its worker in `full` mode instead, because it cannot run the worker any other way.
 - Cleanup removes only records in the plugin's own database.
 
 ## CLI

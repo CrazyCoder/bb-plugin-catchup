@@ -31,6 +31,9 @@ import {
   recapSettingsFormPatch,
   RECAP_DISPLAY_MODES,
   RECAP_WORKER_PERMISSION_MODE,
+  RECAP_WORKER_FALLBACK_PERMISSION_MODE,
+  isFullPermissionOnlyError,
+  type RecapWorkerPermissionMode,
   shouldRetryAutomaticRecap,
   SQL_CLEANUP_RECAPS,
   SQL_ADD_RECAP_CURSOR,
@@ -665,6 +668,8 @@ export default async function plugin(bb: BbPluginApi) {
     }
   };
 
+  const fullPermissionOnlyProviders = new Set<string>();
+
   const runWorker = async (
     thread: ThreadSnapshot,
     prompt: string,
@@ -672,20 +677,35 @@ export default async function plugin(bb: BbPluginApi) {
     signal?: AbortSignal,
   ): Promise<string> => {
     if (signal?.aborted) return "";
-    const worker = await bb.sdk.threads.spawn({
-      projectId: thread.projectId,
-      environment: thread.environmentId
-        ? { type: "reuse", environmentId: thread.environmentId }
-        : { type: "project-default" },
-      providerId: execution.providerId,
-      model: execution.model,
-      reasoningLevel: execution.reasoningLevel,
-      ...(execution.serviceTier ? { serviceTier: execution.serviceTier } : {}),
-      permissionMode: RECAP_WORKER_PERMISSION_MODE,
-      title: "Recap worker",
-      visibility: "hidden",
-      prompt,
-    });
+    const spawnWorker = (permissionMode: RecapWorkerPermissionMode) =>
+      bb.sdk.threads.spawn({
+        projectId: thread.projectId,
+        environment: thread.environmentId
+          ? { type: "reuse", environmentId: thread.environmentId }
+          : { type: "project-default" },
+        providerId: execution.providerId,
+        model: execution.model,
+        reasoningLevel: execution.reasoningLevel,
+        ...(execution.serviceTier ? { serviceTier: execution.serviceTier } : {}),
+        permissionMode,
+        title: "Recap worker",
+        visibility: "hidden",
+        prompt,
+      });
+    // Some providers (pi) accept only full mode; fall back once and remember it.
+    let worker: Awaited<ReturnType<typeof spawnWorker>>;
+    if (fullPermissionOnlyProviders.has(execution.providerId)) {
+      worker = await spawnWorker(RECAP_WORKER_FALLBACK_PERMISSION_MODE);
+    } else {
+      try {
+        worker = await spawnWorker(RECAP_WORKER_PERMISSION_MODE);
+      } catch (error) {
+        if (!isFullPermissionOnlyError(error)) throw error;
+        fullPermissionOnlyProviders.add(execution.providerId);
+        if (signal?.aborted) return "";
+        worker = await spawnWorker(RECAP_WORKER_FALLBACK_PERMISSION_MODE);
+      }
+    }
 
     try {
       if (signal?.aborted) return "";
