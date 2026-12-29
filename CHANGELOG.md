@@ -5,6 +5,12 @@ All notable changes to Catch Up are documented here. The format follows
 [Semantic Versioning](https://semver.org/). Versions up to 0.2.4 were released
 as [Recap](https://github.com/MacHatter1/bb-recap).
 
+## Unreleased
+
+### Fixed
+
+- Render links and code spans in recaps. The cards and the Recap panel showed their Markdown source, such as `[ABC-1](https://…)`.
+
 ## 0.3.2 - 2026-12-03
 
 ### Fixed

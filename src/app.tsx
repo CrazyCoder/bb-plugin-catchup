@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   definePluginApp,
+  Markdown,
   experimental_ProviderModelPicker as ProviderModelPicker,
   useComposer,
   useRealtime,
@@ -286,7 +287,9 @@ function RecapPanel({ threadId, params }: ExperimentalThreadActionTabProps) {
       {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
       {recap ? (
         <div className="rounded-lg border border-border bg-card p-4">
-          <p className="text-sm leading-6 text-foreground">{recap.summary}</p>
+          <div className="text-sm leading-6 text-foreground">
+            <RecapText summary={recap.summary} />
+          </div>
           <p className="mt-3 text-xs text-muted-foreground">
             {recap.automatic ? "Automatic" : "Manual"} · {recap.model} · {new Date(recap.generatedAt).toLocaleString()}
           </p>
@@ -297,6 +300,20 @@ function RecapPanel({ threadId, params }: ExperimentalThreadActionTabProps) {
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * Models put links and code spans in a recap despite the plain-text prompt.
+ * The host renderer draws them as in chat; the recap is one sentence, so its
+ * blocks go inline and take the size of the surrounding text.
+ */
+function RecapText({ summary }: { summary: string }) {
+  return (
+    <Markdown
+      content={summary}
+      className="inline [font-size:inherit] [line-height:inherit] [&_p]:inline [&_p]:[font-size:inherit] [&_p]:[line-height:inherit] [&_code]:bg-transparent [&_code]:px-0"
+    />
   );
 }
 
@@ -354,10 +371,10 @@ function RecapComposerBannerContent({
         aria-label="Latest recap"
       >
         <div aria-live="polite" className="min-w-0 flex-1 text-sm leading-5 text-foreground">
-          <p className="break-words [overflow-wrap:anywhere]">
+          <div className="break-words [overflow-wrap:anywhere]">
             <span className="text-muted-foreground">※ recap: </span>
-            {recap.summary}
-          </p>
+            <RecapText summary={recap.summary} />
+          </div>
           {error ? <p role="alert" className="mt-1 text-xs text-destructive">{error}</p> : null}
         </div>
         <div className="-my-1.5 -mr-1.5 shrink-0">
@@ -400,21 +417,23 @@ function RecapComposerBannerContent({
           </div>
         </div>
         <div aria-live="polite">
-          <button
-            type="button"
-            className="mt-1 block w-full min-w-0 cursor-pointer rounded-md px-1 py-0.5 text-left transition-colors hover:bg-state-hover focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-            aria-expanded={expanded}
-            onClick={toggle}
+          {/* A pointer shortcut for the header toggle. Not a button, because the recap can contain links. */}
+          <div
+            className="mt-1 w-full min-w-0 cursor-pointer rounded-md px-1 py-0.5 transition-colors hover:bg-state-hover"
+            onClick={(event) => {
+              if (event.target instanceof Element && event.target.closest("a, button")) return;
+              toggle();
+            }}
           >
-            <p className={expanded ? "text-sm leading-5 text-foreground" : "truncate text-sm leading-5 text-foreground"} title={recap.summary}>
-              {recap.summary}
-            </p>
+            <div className={expanded ? "break-words text-sm leading-5 text-foreground [overflow-wrap:anywhere]" : "truncate text-sm leading-5 text-foreground"}>
+              <RecapText summary={recap.summary} />
+            </div>
             {expanded ? (
               <p className="mt-2 text-xs text-muted-foreground">
                 {recap.model} · {new Date(recap.generatedAt).toLocaleString()}
               </p>
             ) : null}
-          </button>
+          </div>
         </div>
         {error ? <p role="alert" className="mt-1 px-1 text-xs text-destructive">{error}</p> : null}
       </div>
@@ -447,9 +466,9 @@ function RecapComposerBannerContent({
         </div>
       </div>
       <div aria-live="polite" className="mt-4">
-        <p className="text-base leading-7 text-foreground" title={recap.summary}>
-          {recap.summary}
-        </p>
+        <div className="break-words text-base leading-7 text-foreground [overflow-wrap:anywhere]">
+          <RecapText summary={recap.summary} />
+        </div>
         {error ? <p role="alert" className="mt-2 text-xs text-destructive">{error}</p> : null}
       </div>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
