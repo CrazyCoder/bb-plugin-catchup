@@ -96,6 +96,8 @@ docs/screenshots/ Images in this README
 
 `PLUGIN_OVERVIEW.md` is the store listing. Keep it in step with `bb.description` in `package.json`.
 
+To release, date the version's section in `CHANGELOG.md`, set the version in `package.json` and `package-lock.json`, commit, and push a matching `vX.Y.Z` tag. The `Release` workflow publishes the GitHub release with the notes from that section.
+
 ## Credits and license
 
 Catch Up is based on [Recap by MacHatter1](https://github.com/MacHatter1/bb-recap). [MIT](LICENSE), with the original copyright notice preserved.
